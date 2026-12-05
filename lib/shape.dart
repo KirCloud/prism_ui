@@ -97,17 +97,71 @@ abstract final class AppShape {
       RoundedSuperellipseBorder(borderRadius: AppRadius.all(corner));
 
   static RoundedSuperellipseBorder top(double corner) =>
-      RoundedSuperellipseBorder(borderRadius: AppRadius.top(corner));
+      AppSuperellipseBorder(borderRadius: AppRadius.top(corner));
 
   static RoundedSuperellipseBorder vertical({
     double top = AppCorner.none,
     double bottom = AppCorner.none,
-  }) => RoundedSuperellipseBorder(
+  }) => AppSuperellipseBorder(
     borderRadius: AppRadius.vertical(top: top, bottom: bottom),
   );
 
   static RoundedSuperellipseBorder of(BorderRadius borderRadius) =>
-      RoundedSuperellipseBorder(borderRadius: borderRadius);
+      AppSuperellipseBorder(borderRadius: borderRadius);
+}
+
+/// Impeller fills an uneven rounded superellipse with seams running in from its
+/// square corners, while the same shape's path fills clean.
+class AppSuperellipseBorder extends RoundedSuperellipseBorder {
+  const AppSuperellipseBorder({super.side, super.borderRadius});
+
+  @override
+  ShapeBorder scale(double t) => AppSuperellipseBorder(
+    side: side.scale(t),
+    borderRadius: borderRadius * t,
+  );
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) =>
+      _keepType(super.lerpFrom(a, t));
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) =>
+      _keepType(super.lerpTo(b, t));
+
+  @override
+  AppSuperellipseBorder copyWith({
+    BorderSide? side,
+    BorderRadiusGeometry? borderRadius,
+  }) => AppSuperellipseBorder(
+    side: side ?? this.side,
+    borderRadius: borderRadius ?? this.borderRadius,
+  );
+
+  @override
+  void paintInterior(
+    Canvas canvas,
+    Rect rect,
+    Paint paint, {
+    TextDirection? textDirection,
+  }) {
+    final BorderRadius(:topLeft, :topRight, :bottomLeft, :bottomRight) =
+        borderRadius.resolve(textDirection);
+    if (topLeft == topRight &&
+        topLeft == bottomLeft &&
+        topLeft == bottomRight) {
+      super.paintInterior(canvas, rect, paint, textDirection: textDirection);
+      return;
+    }
+    canvas.drawPath(getOuterPath(rect, textDirection: textDirection), paint);
+  }
+
+  static ShapeBorder? _keepType(ShapeBorder? shape) => switch (shape) {
+    AppSuperellipseBorder() => shape,
+    RoundedSuperellipseBorder(:final side, :final borderRadius) =>
+      AppSuperellipseBorder(side: side, borderRadius: borderRadius),
+    _ => shape,
+  };
 }
 
 class AppInputBorder extends InputBorder {

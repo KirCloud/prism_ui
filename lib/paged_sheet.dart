@@ -115,9 +115,7 @@ class PagedSheet extends StatelessWidget {
     return Surface(
       color: _sheetColorOf(context),
       shape: type == SheetType.bottomSheet
-          ? RoundedSuperellipseBorder(
-              borderRadius: bottomSheetRadiusOf(context),
-            )
+          ? AppSuperellipseBorder(borderRadius: bottomSheetRadiusOf(context))
           : AppShape.none,
       clipBehavior: Clip.antiAlias,
       child: type == SheetType.bottomSheet
