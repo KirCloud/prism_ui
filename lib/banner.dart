@@ -112,6 +112,8 @@ class BannerHost extends StatefulWidget {
 
 class BannerHostState extends State<BannerHost> {
   final _entriesNotifier = ValueNotifier<List<_BannerEntry>>([]);
+  final _areaNotifier = ValueNotifier<(double, double)?>(null);
+  State<BannerArea>? _area;
   final _buffer = Queue<_BannerMessage>();
   final _hideTimers = <int, Timer>{};
   final _holdTimers = <int, Timer>{};
@@ -124,7 +126,27 @@ class BannerHostState extends State<BannerHost> {
     _cancelTimers();
     _buffer.clear();
     _entriesNotifier.dispose();
+    _areaNotifier.dispose();
     super.dispose();
+  }
+
+  void _setArea(State<BannerArea> area, double left, double right) {
+    _area = area;
+    _areaNotifier.value = (left, right);
+  }
+
+  /// An area leaves while the tree is being torn down, where no banner may
+  /// rebuild, so they spread back out once the frame is done.
+  void _clearArea(State<BannerArea> area) {
+    if (_area != area) {
+      return;
+    }
+    _area = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _area == null) {
+        _areaNotifier.value = null;
+      }
+    });
   }
 
   List<_BannerEntry> get _entries => _entriesNotifier.value;
@@ -347,7 +369,13 @@ class BannerHostState extends State<BannerHost> {
     return Stack(
       children: [
         widget.child,
-        Positioned.fill(
+        ValueListenableBuilder(
+          valueListenable: _areaNotifier,
+          builder: (_, area, child) => Positioned.fill(
+            left: area?.$1 ?? 0,
+            right: area?.$2 ?? 0,
+            child: child!,
+          ),
           child: ValueListenableBuilder(
             valueListenable: _entriesNotifier,
             builder: (_, entries, _) => LayoutBuilder(
@@ -387,6 +415,61 @@ class BannerHostState extends State<BannerHost> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// While mounted, [BannerHost] centers its banners across this child instead
+/// of across the whole app, as over a window's content beside a sidebar.
+class BannerArea extends StatefulWidget {
+  const BannerArea({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<BannerArea> createState() => _BannerAreaState();
+}
+
+class _BannerAreaState extends State<BannerArea> {
+  BannerHostState? _host;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final host = BannerHost.maybeOf(context);
+    if (host != _host) {
+      _host?._clearArea(this);
+      _host = host;
+    }
+  }
+
+  @override
+  void dispose() {
+    _host?._clearArea(this);
+    super.dispose();
+  }
+
+  void _measure(Duration _) {
+    final host = _host;
+    if (!mounted || host == null || !host.mounted) {
+      return;
+    }
+    final box = context.findRenderObject();
+    final hostBox = host.context.findRenderObject();
+    if (box is! RenderBox || hostBox is! RenderBox || !box.hasSize) {
+      return;
+    }
+    final left = box.localToGlobal(Offset.zero, ancestor: hostBox).dx;
+    host._setArea(this, left, hostBox.size.width - left - box.size.width);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (_, _) {
+        WidgetsBinding.instance.addPostFrameCallback(_measure);
+        return widget.child;
+      },
     );
   }
 }
