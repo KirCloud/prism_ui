@@ -401,6 +401,37 @@ void main() {
     );
   });
 
+  testWidgets('a group that did not change keeps its header', (tester) async {
+    Widget build(int count) => TestApp(
+      child: Surface(
+        child: CustomScrollView(
+          slivers: [
+            SliverCollapsibleGroups(
+              groups: [
+                CollapsibleGroup(key: 'a', label: 'a', itemCount: count),
+                const CollapsibleGroup(key: 'b', label: 'b', itemCount: 1),
+              ],
+              itemBuilder: (_, _, _) => const SizedBox(height: 40),
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpWidget(build(1));
+    var built = 0;
+    debugOnRebuildDirtyWidget = (element, _) {
+      if (element.widget is CollapsibleHeader) {
+        built++;
+      }
+    };
+    addTearDown(() => debugOnRebuildDirtyWidget = null);
+
+    await tester.pumpWidget(build(2));
+    debugOnRebuildDirtyWidget = null;
+
+    expect(built, 1);
+  });
+
   testWidgets('many groups build only the headers and entries in view, '
       'open or unfolding', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
