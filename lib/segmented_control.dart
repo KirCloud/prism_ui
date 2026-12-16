@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/card_surface.dart';
+import 'package:prism_ui/color_scheme.dart';
 import 'package:prism_ui/context.dart';
 import 'package:prism_ui/lens_content.dart';
 import 'package:prism_ui/liquid_glass.dart';
@@ -60,16 +61,50 @@ const _dimSpring = SpringDescription(mass: 1, stiffness: 169, damping: 26);
 /// switcher, or a clip cuts the lens and a later sibling paints over it.
 const segmentedControlOverhangY = 10.0;
 
+/// How a [SegmentedControl] colors its track, its thumb at rest and the
+/// chosen label.
+enum SegmentedLook {
+  primary,
+  neutral;
+
+  Color trackOf(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return switch (this) {
+      primary => context.raisedSurfaceLevel.colorOf(colorScheme),
+      neutral =>
+        colorScheme.brightness == Brightness.dark
+            ? SurfaceLevel.block.colorOf(colorScheme)
+            : colorScheme.onSurface.withValues(alpha: 0.07),
+    };
+  }
+
+  Color thumbOf(ColorScheme colorScheme) => switch (this) {
+    primary => colorScheme.primary,
+    neutral =>
+      (colorScheme.brightness == Brightness.dark
+              ? SurfaceLevel.inset
+              : SurfaceLevel.card)
+          .colorOf(colorScheme),
+  };
+
+  Color inkOf(ColorScheme colorScheme) => switch (this) {
+    primary => colorScheme.onPrimary,
+    neutral => colorScheme.onSurface,
+  };
+}
+
 class SegmentedControl<T> extends StatefulWidget {
   const SegmentedControl({
     super.key,
     required this.segments,
     required this.value,
     required this.onChanged,
+    this.look = SegmentedLook.primary,
   });
 
   final List<(T, String)> segments;
   final T value;
+  final SegmentedLook look;
 
   /// Asked for the segment a tap or a release chose. The control keeps
   /// showing [value]: a parent that does not adopt the choice finds the thumb
@@ -333,7 +368,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
         .toTabular
         .copyWith(color: colorScheme.onSurfaceVariant);
     final chosen = regular.copyWith(
-      color: colorScheme.onPrimary,
+      color: widget.look.inkOf(colorScheme),
       fontWeight: FontWeight.w500,
     );
 
@@ -377,7 +412,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
               child: _stack(
                 regular: regular,
                 labels: labels,
-                restingInk: colorScheme.onPrimary,
+                restingInk: widget.look.inkOf(colorScheme),
                 glassInk: colorScheme.onSurface,
                 shown: index >= 0,
               ),
@@ -398,7 +433,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        const Positioned.fill(child: _Track()),
+        Positioned.fill(child: _Track(color: widget.look.trackOf(context))),
         OutsideLens(
           lens: () => shown ? _lens : null,
           repaint: _frame,
@@ -429,7 +464,10 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
               return Positioned.fromRect(
                 rect: _lens,
                 child: RepaintBoundary(
-                  child: lift == 0 ? const _Thumb() : _Thumb(glassLift: lift),
+                  child: _Thumb(
+                    fill: widget.look.thumbOf(context.colorScheme),
+                    glassLift: lift,
+                  ),
                 ),
               );
             },
@@ -473,7 +511,7 @@ class _SegmentedControlState<T> extends State<SegmentedControl<T>>
         style: LiquidGlassStyle.lensContent(
           context.colorScheme,
         ).copyWith(refraction: 8, dispersion: 1.5, rimBlur: 1),
-        ground: _trackColor(context),
+        ground: widget.look.trackOf(context),
         child: labels!,
       ),
       child: labels,
@@ -630,26 +668,23 @@ class _LensLabels extends CustomPainter {
       oldDelegate.rtl != rtl;
 }
 
-Color _trackColor(BuildContext context) =>
-    context.raisedSurfaceLevel.colorOf(context.colorScheme);
-
 class _Track extends StatelessWidget {
-  const _Track();
+  const _Track({required this.color});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: _trackColor(context),
-        shape: AppShape.full,
-      ),
+      decoration: ShapeDecoration(color: color, shape: AppShape.full),
     );
   }
 }
 
 class _Thumb extends StatelessWidget {
-  const _Thumb({this.glassLift = 0});
+  const _Thumb({required this.fill, required this.glassLift});
 
+  final Color fill;
   final double glassLift;
 
   @override
@@ -658,7 +693,7 @@ class _Thumb extends StatelessWidget {
     return IgnorePointer(
       child: LensGlass(
         lift: glassLift,
-        fill: colorScheme.primary,
+        fill: fill,
         // The lens's parting of colors shows as blotches where the track's
         // edges bend around its corners.
         dispersion: 0,

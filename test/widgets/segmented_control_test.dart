@@ -20,8 +20,11 @@ Widget _app({
   TextDirection direction = TextDirection.ltr,
   LiquidGlassQuality? glass,
   bool reducedMotion = false,
+  SegmentedLook look = SegmentedLook.primary,
+  ThemeData? theme,
 }) => TestApp(
   liquidGlass: glass,
+  theme: theme,
   child: MediaQuery(
     data: MediaQueryData(disableAnimations: reducedMotion),
     child: Directionality(
@@ -35,6 +38,7 @@ Widget _app({
             ],
             value: value,
             onChanged: onChanged,
+            look: look,
           ),
         ),
       ),
@@ -414,6 +418,41 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('a neutral control in ${brightness.name} mode rests on a grey '
+        'track under a surface thumb and onSurface labels', (tester) async {
+      await tester.pumpWidget(
+        _app(
+          onChanged: (_) {},
+          value: 0,
+          width: 304,
+          look: SegmentedLook.neutral,
+          theme: ThemeData(brightness: brightness),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final colorScheme = tester.element(_control).colorScheme;
+      final dark = brightness == Brightness.dark;
+      expect(colorScheme.brightness, brightness);
+      final track = tester.widget<DecoratedBox>(
+        find
+            .descendant(of: _control, matching: find.byType(DecoratedBox))
+            .first,
+      );
+      expect(
+        (track.decoration as ShapeDecoration).color,
+        dark
+            ? SurfaceLevel.block.colorOf(colorScheme)
+            : colorScheme.onSurface.withValues(alpha: 0.07),
+      );
+      expect(
+        _thumbFill(tester),
+        (dark ? SurfaceLevel.inset : SurfaceLevel.card).colorOf(colorScheme),
+      );
+      expect(_lensInk(tester), colorScheme.onSurface);
+    });
+  }
 
   for (final quality in LiquidGlassQuality.values) {
     testWidgets('on ${quality.name} glass a held thumb turns into a clear lens '
