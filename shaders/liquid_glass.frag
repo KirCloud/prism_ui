@@ -75,7 +75,8 @@ uniform vec4 uShineShares[3];
 uniform vec4 uPills[6];
 // How many of uPills there are, then how far apart each flows into the one
 // before it, from the second on, 0 across rows; then, above 0, the corner
-// radius of the first, no pill then but a rounded rectangle.
+// radii of the first and the second, each no pill then but a rounded
+// rectangle.
 uniform vec4 uGoo[2];
 // Each pill's superellipse along its long sides, as uCurves holds a corner's
 // octant: n, J and the arc's radius, then the arcs' centers two to a vector.
@@ -301,9 +302,10 @@ void gooGeometry(
     if (float(i) < uGoo[0].x) {
       vec4 pill = uPills[i];
       vec2 q = p - pill.xy;
-      bool rounded = i == 0 && uGoo[1].z > 0.0;
+      float corner = i == 0 ? uGoo[1].z : i == 1 ? uGoo[1].w : 0.0;
+      bool rounded = corner > 0.0;
       float radius = rounded
-          ? min(uGoo[1].z, min(pill.z, pill.w))
+          ? min(corner, min(pill.z, pill.w))
           : min(pill.z, pill.w);
       float di = roundedBoxDistance(q, pill.zw, radius);
       vec2 ni = roundedBoxNormal(q, pill.zw, radius);

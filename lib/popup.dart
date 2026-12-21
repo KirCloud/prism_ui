@@ -160,6 +160,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
     this.sourceColor = Colors.transparent,
     this.sourceImage,
     this.bareSource = false,
+    this.sourceRadius,
     this.modal = true,
     this.avoid,
   }) : super(requestFocus: modal ? null : false);
@@ -183,6 +184,9 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
 
   /// Whether the source control shows no surface of its own at rest.
   final bool bareSource;
+
+  /// The corners of the control's own fill, which the drop lands as in place.
+  final double? sourceRadius;
 
   /// Off, focus stays on the page and touches outside pass through to it.
   final bool modal;
@@ -362,6 +366,7 @@ class AnchoredPopupRoute<T> extends PopupRoute<T> {
               sourceColor: sourceColor,
               sourceImage: sourceImage,
               bareSource: bareSource,
+              sourceRadius: sourceRadius,
               surfaceColor: SurfaceLevel.floatingOf(
                 colorScheme,
               ).colorOf(colorScheme),
@@ -451,6 +456,7 @@ class _PopupMorph extends SingleChildRenderObjectWidget {
     required this.sourceColor,
     required this.sourceImage,
     required this.bareSource,
+    required this.sourceRadius,
     required this.surfaceColor,
     required this.shadows,
     required this.glass,
@@ -464,6 +470,7 @@ class _PopupMorph extends SingleChildRenderObjectWidget {
   final Color sourceColor;
   final ValueListenable<ui.Image?>? sourceImage;
   final bool bareSource;
+  final double? sourceRadius;
   final Color surfaceColor;
   final List<BoxShadow> shadows;
 
@@ -481,6 +488,7 @@ class _PopupMorph extends SingleChildRenderObjectWidget {
       sourceColor: sourceColor,
       sourceImage: sourceImage,
       bareSource: bareSource,
+      sourceRadius: sourceRadius,
       surfaceColor: surfaceColor,
       shadows: shadows,
       glass: glass,
@@ -500,6 +508,7 @@ class _PopupMorph extends SingleChildRenderObjectWidget {
       ..sourceColor = sourceColor
       ..sourceImage = sourceImage
       ..bareSource = bareSource
+      ..sourceRadius = sourceRadius
       ..surfaceColor = surfaceColor
       ..shadows = shadows
       ..glass = glass;
@@ -528,6 +537,7 @@ class _RenderPopupMorph extends RenderProxyBox {
     required Color sourceColor,
     required ValueListenable<ui.Image?>? sourceImage,
     required this.bareSource,
+    required double? sourceRadius,
     required Color surfaceColor,
     required List<BoxShadow> shadows,
     required _PlatterGlass? glass,
@@ -536,6 +546,7 @@ class _RenderPopupMorph extends RenderProxyBox {
        _platter = platter,
        _sourceColor = sourceColor,
        _sourceImage = sourceImage,
+       _sourceRadius = sourceRadius,
        _surfaceColor = surfaceColor,
        _shadows = shadows,
        _glass = glass;
@@ -545,6 +556,16 @@ class _RenderPopupMorph extends RenderProxyBox {
   _PopupSurface surface;
 
   bool bareSource;
+
+  double? _sourceRadius;
+
+  set sourceRadius(double? value) {
+    if (value == _sourceRadius) {
+      return;
+    }
+    _sourceRadius = value;
+    markNeedsPaint();
+  }
 
   Rect _anchor;
 
@@ -697,8 +718,18 @@ class _RenderPopupMorph extends RenderProxyBox {
   Rect get _localAnchor =>
       _anchor.shift(-(parentData! as BoxParentData).offset);
 
-  Rect get _dropAnchor =>
-      bareSource ? _bareControlMargin.inflateRect(_localAnchor) : _localAnchor;
+  Rect get _dropAnchor => bareSource && _sourceRadius == null
+      ? _bareControlMargin.inflateRect(_localAnchor)
+      : _localAnchor;
+
+  double? _dropletRadius(Rect droplet, double landed) {
+    final radius = _sourceRadius;
+    if (radius == null) {
+      return null;
+    }
+    final round = droplet.shortestSide / 2;
+    return lerpDouble(round, math.min(radius, round), landed.clamp(0.0, 1.0));
+  }
 
   Rect _glyphIn(Rect droplet) {
     final control = _localAnchor;
@@ -849,6 +880,9 @@ class _RenderPopupMorph extends RenderProxyBox {
         ? _rimDepth
         : gooPairDepth(platter, radius, droplet, _dropletBlend);
     final merged = depth >= 0;
+    final dropletRadius = droplet == null
+        ? null
+        : _dropletRadius(droplet, 1 - progress);
     final outline = merged
         ? clip
         : gooPairOutline(
@@ -856,6 +890,7 @@ class _RenderPopupMorph extends RenderProxyBox {
             radius,
             droplet!,
             _dropletBlend,
+            bRadius: dropletRadius,
             coarse: glass?.coarse ?? false,
           );
     final rim = merged
@@ -875,6 +910,7 @@ class _RenderPopupMorph extends RenderProxyBox {
                 [platter.shift(-shape.topLeft), droplet!.shift(-shape.topLeft)],
                 const [_dropletBlend],
                 firstRadius: math.max(radius, 1e-3),
+                secondRadius: dropletRadius,
               ),
         style: LiquidGlassStyle.lerp(
           glass.from,
@@ -967,8 +1003,9 @@ class _RenderPopupMorph extends RenderProxyBox {
     final away = toCard.sign;
     final dip =
         math.min(0.21 * toCard.abs(), 22.0) * riseAndFall(time, 0.072, 2.4);
-    final lift =
-        math.min(0.25 * toCard.abs(), 19.0) * riseAndFall(time, 0.176, 4.9);
+    final lift = _sourceRadius == null
+        ? math.min(0.25 * toCard.abs(), 19.0) * riseAndFall(time, 0.176, 4.9)
+        : 0.0;
     final scale = lerpDouble(
       1,
       _platterInControl *
@@ -1003,11 +1040,13 @@ class _RenderPopupMorph extends RenderProxyBox {
     );
     final blend = _dropletBlend * math.min(1.0, time / 0.05) * (1 - absorbed);
     final glass = _glass;
+    final dropletRadius = _dropletRadius(droplet, progress);
     final outline = gooPairOutline(
       platter,
       platterRadius,
       droplet,
       blend,
+      bRadius: dropletRadius,
       coarse: glass?.coarse ?? false,
     );
     final shape = outline.getBounds();
@@ -1028,6 +1067,7 @@ class _RenderPopupMorph extends RenderProxyBox {
           [platter.shift(-shape.topLeft), droplet.shift(-shape.topLeft)],
           [blend],
           firstRadius: math.max(platterRadius, 1e-3),
+          secondRadius: dropletRadius,
         ),
         style: LiquidGlassStyle.lerp(
           glass.from,
@@ -1378,6 +1418,7 @@ class PopupAnchor extends StatefulWidget {
     required this.popupBuilder,
     this.placement = PopupPlacement.overAnchorEnd,
     this.bare = false,
+    this.targetRadius,
     this.opensOnPress = true,
   });
 
@@ -1389,6 +1430,9 @@ class PopupAnchor extends StatefulWidget {
 
   /// Whether the target shows no surface of its own at rest, as a bar's title.
   final bool bare;
+
+  /// The corners of the target's own fill, which the drop lands as in place.
+  final double? targetRadius;
 
   /// Whether a press opens the popup at once and slides on into it, picking
   /// the row it lets go over. Off, only the target's own tap opens it, so a
@@ -1569,6 +1613,7 @@ class _PopupAnchorState extends State<PopupAnchor> {
       sourceColor: widget.bare ? Colors.transparent : _sourceColor(),
       sourceImage: snapshot,
       bareSource: widget.bare,
+      sourceRadius: widget.targetRadius,
     );
     sheetNavigatorOf(context).push(route);
     void reveal() {

@@ -338,19 +338,21 @@ Path gooOutline(List<Rect> pills, List<double> blends) {
 }
 
 /// [a], rounded by [radius], and the pill [b] flowing together either way
-/// they lie, as gooGeometry blends a first pill given that radius.
+/// they lie, as gooGeometry blends a first pill given that radius; [bRadius]
+/// rounds [b] as a second given one.
 Path gooPairOutline(
   Rect a,
   double radius,
   Rect b,
   double blend, {
+  double? bRadius,
   bool coarse = false,
 }) {
   final platter = Path()
     ..addRSuperellipse(
       RSuperellipse.fromRectAndRadius(a, Radius.circular(radius)),
     );
-  final pillRadius = b.shortestSide / 2;
+  final pillRadius = math.min(bRadius ?? double.infinity, b.shortestSide / 2);
   final pill = Path()
     ..addRSuperellipse(
       RSuperellipse.fromRectAndRadius(b, Radius.circular(pillRadius)),
@@ -362,8 +364,8 @@ Path gooPairOutline(
     return pill;
   }
   final bridge = coarse
-      ? _bridge(a, radius, b, blend, turns: 64, tolerance: 0.15)
-      : _bridge(a, radius, b, blend, turns: 128, tolerance: 0.05);
+      ? _bridge(a, radius, b, pillRadius, blend, turns: 64, tolerance: 0.15)
+      : _bridge(a, radius, b, pillRadius, blend, turns: 128, tolerance: 0.05);
   return bridge == null
       ? Path.combine(PathOperation.union, platter, pill)
       : Path.combine(
@@ -410,6 +412,7 @@ Path? _bridge(
   Rect a,
   double radius,
   Rect b,
+  double bRadius,
   double blend, {
   required int turns,
   required double tolerance,
@@ -418,8 +421,8 @@ Path? _bridge(
     return null;
   }
   double toA(Offset point) => _roundedDistance(a, radius, point);
-  double field(Offset point) =>
-      _smoothMin(toA(point), _pillDistance(b, point), blend);
+  double toB(Offset point) => _roundedDistance(b, bRadius, point);
+  double field(Offset point) => _smoothMin(toA(point), toB(point), blend);
   final center = b.center;
   final limit = b.longestSide / 2 + a.longestSide + blend;
   Offset reach(Offset direction) {
@@ -430,7 +433,7 @@ Path? _bridge(
       if (platter < -blend) {
         return point;
       }
-      final depth = _smoothMin(platter, _pillDistance(b, point), blend);
+      final depth = _smoothMin(platter, toB(point), blend);
       if (depth >= 0) {
         var outside = distance;
         for (var step = 0; step < 4; step++) {

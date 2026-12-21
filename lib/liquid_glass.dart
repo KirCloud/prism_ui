@@ -1109,15 +1109,22 @@ final class LiquidGlassCorners extends LiquidGlassShape {
 }
 
 /// `GooSurface`'s pills, outlined by [path], each blending into the one before.
-/// With [firstRadius] the first is a rectangle rounded so, not a pill.
+/// With [firstRadius] the first is a rectangle rounded so, not a pill, and
+/// with [secondRadius] the second.
 final class LiquidGlassGoo extends LiquidGlassShape {
-  const LiquidGlassGoo(this.path, this.pills, this.blends, {this.firstRadius})
-    : assert(pills.length <= _gooPills);
+  const LiquidGlassGoo(
+    this.path,
+    this.pills,
+    this.blends, {
+    this.firstRadius,
+    this.secondRadius,
+  }) : assert(pills.length <= _gooPills);
 
   final Path path;
   final List<Rect> pills;
   final List<double> blends;
   final double? firstRadius;
+  final double? secondRadius;
 
   @override
   _PlacedShape _placed(Rect rect) => _PlacedGoo(path.shift(rect.topLeft), (
@@ -1160,7 +1167,7 @@ final class LiquidGlassGoo extends LiquidGlassShape {
       for (var index = 1; index < _gooPills; index++)
         index < pills.length ? blends[index - 1] : 0.0,
       firstRadius ?? 0.0,
-      0.0,
+      secondRadius ?? 0.0,
       for (final (:n, :joint, :radius, center: _) in octants) ...[
         n,
         joint.dx,
