@@ -162,6 +162,7 @@ class EmojiText extends StatelessWidget {
   final TextStyle? style;
   final int? maxLines;
   final TextOverflow? overflow;
+  final StrutStyle? strutStyle;
 
   const EmojiText(
     this.text, {
@@ -169,6 +170,7 @@ class EmojiText extends StatelessWidget {
     this.maxLines,
     this.overflow,
     this.style,
+    this.strutStyle,
   });
 
   static bool _isAscii(String text) {
@@ -244,6 +246,7 @@ class EmojiText extends StatelessWidget {
     return Text.rich(
       _spanOf(text, style, EmojiFont.of(context)),
       style: style,
+      strutStyle: strutStyle,
       maxLines: maxLines,
       overflow: overflow ?? TextOverflow.clip,
     );

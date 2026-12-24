@@ -2532,10 +2532,14 @@ class _PopupMenuState extends State<PopupMenu>
     bool enabled,
   ) {
     final style = AppTextStyle.subheadline.of(context);
+    // A line's baseline is rounded by the fonts in it, which would leave a
+    // Chinese label a dp above a detail with digits.
+    final strut = StrutStyle.fromTextStyle(style, forceStrutHeight: true);
     final label = EmojiText(
       item.label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+      strutStyle: strut,
       style: style.copyWith(color: color),
     );
     final detail = item.detail;
@@ -2550,6 +2554,7 @@ class _PopupMenuState extends State<PopupMenu>
         EmojiText(
           detail,
           maxLines: 1,
+          strutStyle: strut,
           style: _detailStyleOf(
             style,
           ).copyWith(color: enabled ? secondary : secondary.opacity30),
