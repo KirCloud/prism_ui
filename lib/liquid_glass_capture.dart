@@ -657,6 +657,7 @@ class _LiquidGlassHostLayer extends ContainerLayer {
       ..heldFrost = placement.heldFrost
       ..blurSigma = placement.blurSigma
       ..slot = placement.slot
+      ..shown = placement.slot.intersect(bounds)
       ..texels = placement.texels;
     return true;
   }
@@ -1059,6 +1060,9 @@ class _Behind {
   /// Where a pane painted before this one would show in what it reads.
   Rect reach = Rect.zero;
   Rect slot = Rect.zero;
+
+  /// [slot] without what snapping it to pixels added past the host.
+  Rect shown = Rect.zero;
   double texelsPerDp = 1;
   double heldFrost = 0;
   double blurSigma = 0;
@@ -1196,7 +1200,7 @@ class _Replay {
         m[4] != 0 ||
         m[3] != 0 ||
         m[7] != 0 ||
-        !_encloses(MatrixUtils.transformRect(toHost, veil.rect), entry.slot)) {
+        !_encloses(MatrixUtils.transformRect(toHost, veil.rect), entry.shown)) {
       return false;
     }
     for (final (index, (layer, _, root)) in _entered.indexed) {
@@ -1205,7 +1209,7 @@ class _Replay {
           clip != null &&
               !_encloses(
                 MatrixUtils.transformRect(_toHost[index + 1], clip),
-                entry.slot,
+                entry.shown,
               )) {
         return false;
       }

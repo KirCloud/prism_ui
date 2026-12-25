@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/dialog.dart';
 import 'package:prism_ui/inherited.dart';
 import 'package:prism_ui/keyboard_departure.dart';
+import 'package:prism_ui/liquid_glass.dart';
 import 'package:prism_ui/shape.dart';
 import 'package:prism_ui/sheet.dart';
 import 'package:prism_ui/sheet_navigator.dart';
@@ -27,10 +28,15 @@ class FormSheetRoute<T> extends PopupRoute<T>
     required this.barrierColor,
     required this.barrierLabel,
     this.backgroundColor,
+    this.glass = false,
   });
 
   final WidgetBuilder builder;
   final Color? backgroundColor;
+
+  /// Stands the card on an alert's glass in place of [backgroundColor] where
+  /// the app draws glass.
+  final bool glass;
 
   @override
   final Color barrierColor;
@@ -62,13 +68,16 @@ class FormSheetRoute<T> extends PopupRoute<T>
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return ElevatedSurfaceTheme(
+    final glass = this.glass && LiquidGlassScope.of(context);
+    final sheet = ElevatedSurfaceTheme(
       child: _FormSheet(
-        backgroundColor: backgroundColor,
+        backgroundColor: glass ? Colors.transparent : backgroundColor,
+        glass: glass,
         dismissHandler: _dismissHandler,
         builder: builder,
       ),
     );
+    return glass ? AlertGlass(child: sheet) : sheet;
   }
 
   @override
@@ -81,11 +90,13 @@ class FormSheetRoute<T> extends PopupRoute<T>
 class _FormSheet extends StatefulWidget {
   const _FormSheet({
     required this.backgroundColor,
+    required this.glass,
     required this.dismissHandler,
     required this.builder,
   });
 
   final Color? backgroundColor;
+  final bool glass;
   final ValueNotifier<SheetDismissHandler?> dismissHandler;
   final WidgetBuilder builder;
 
@@ -128,6 +139,7 @@ class _FormSheetState extends State<_FormSheet> {
                   removeBottom: true,
                   child: SheetProvider(
                     type: SheetType.formSheet,
+                    glass: widget.glass,
                     child: SheetDismissScope(
                       handler: widget.dismissHandler,
                       child: KeyboardDepartureScope(

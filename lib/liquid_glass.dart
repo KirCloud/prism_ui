@@ -580,16 +580,15 @@ class LiquidGlassRim {
   }
 
   /// The line, outside the pane; the pane given this rim draws the highlight.
-  void paintLine(Canvas canvas, Rect rect, double radius) {
+  void paintLine(Canvas canvas, Rect rect, BorderRadius corners) {
     if (rect.isEmpty) {
       return;
     }
-    final round = _roundOf(rect.size, radius);
-    final shape = AppRadius.all(round).toRSuperellipse(rect);
-    final across = math.min(round / rect.width, 0.4);
+    final placed = LiquidGlassCorners(corners)._placed(rect);
+    final across = math.min(placed.corners.topLeft.x / rect.width, 0.4);
     Color dark(double alpha) => Colors.black.withValues(alpha: alpha);
     canvas.drawRSuperellipse(
-      shape.inflate(_hairlineWidth / 2),
+      placed._outline.inflate(_hairlineWidth / 2),
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = _hairlineWidth
@@ -623,10 +622,9 @@ class LiquidGlassRim {
     ];
   }
 
-  void _paintShine(Canvas canvas, Rect rect, double radius) {
-    final round = _roundOf(rect.size, radius);
-    final shape = AppRadius.all(round).toRSuperellipse(rect);
-    final around = _sweepStops(rect.size, round);
+  void _paintShine(Canvas canvas, Rect rect, BorderRadius corners) {
+    final shape = corners.toRSuperellipse(rect);
+    final around = _sweepStops(rect.size, corners.topLeft.x);
     final stops = [for (final (stop, _) in around) stop];
     for (final band in _shineBands) {
       final alpha = shine * band.lit;
@@ -1670,9 +1668,7 @@ class _LiquidGlassLayer extends Layer {
       ..stroke(canvas, stroke, style.rimWidth)
       ..stroke(canvas, hairline, _hairlineWidth);
     final geometry = shape.geometry;
-    geometry.rim
-        ?.scale(fade)
-        ._paintShine(canvas, rect, geometry.corners.topLeft.x);
+    geometry.rim?.scale(fade)._paintShine(canvas, rect, geometry.corners);
   }
 }
 

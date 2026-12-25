@@ -137,10 +137,14 @@ class SheetProvider<T> extends InheritedWidget {
   /// The close button's way out of the sheet; [nestedNavigatorPop] only pops.
   final VoidCallback? onClose;
 
+  /// Whether the sheet stands on glass, which a fill of its content would hide.
+  final bool glass;
+
   const SheetProvider({
     super.key,
     required super.child,
     required this.type,
+    this.glass = false,
     this.nestedNavigatorPop,
     this.onClose,
   });
@@ -155,6 +159,7 @@ class SheetProvider<T> extends InheritedWidget {
       type: type ?? this.type,
       nestedNavigatorPop: nestedNavigatorPop ?? this.nestedNavigatorPop,
       onClose: onClose ?? this.onClose,
+      glass: glass,
       child: child,
     );
   }
@@ -163,9 +168,12 @@ class SheetProvider<T> extends InheritedWidget {
     return context.dependOnInheritedWidgetOfExactType<SheetProvider>();
   }
 
+  static bool glassOf(BuildContext context) => of(context)?.glass ?? false;
+
   @override
   bool updateShouldNotify(SheetProvider oldWidget) =>
       type != oldWidget.type ||
+      glass != oldWidget.glass ||
       nestedNavigatorPop != oldWidget.nestedNavigatorPop ||
       onClose != oldWidget.onClose;
 }

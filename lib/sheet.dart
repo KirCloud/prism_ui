@@ -29,12 +29,16 @@ class SheetProps {
   final bool fitsShortContent;
   final double? sideMaxWidth;
 
+  /// Stands a form on glass where the app draws it.
+  final bool glass;
+
   const SheetProps({
     this.backgroundColor,
     this.detents = snapSheetDetents,
     this.initialDetent = 0,
     this.fitsShortContent = false,
     this.sideMaxWidth,
+    this.glass = false,
   });
 }
 
@@ -133,6 +137,7 @@ Future<T?> showFormSheet<T>({
     FormSheetRoute<T>(
       builder: builder,
       backgroundColor: props.backgroundColor,
+      glass: props.glass,
       barrierColor: context.colorScheme.modalScrim,
       barrierLabel: UiLocalizations.of(context).close,
     ),
@@ -152,6 +157,7 @@ Future<T?> _showBottomSheet<T>(
       initialDetent: props.initialDetent,
       fitsShortContent: props.fitsShortContent,
       fitsContent: true,
+      glass: props.glass,
       sheetBarrierColor: context.colorScheme.modalScrim,
       barrierLabel: UiLocalizations.of(context).close,
     ),

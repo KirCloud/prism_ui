@@ -10,6 +10,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/context.dart';
 import 'package:prism_ui/deferred_push.dart';
 import 'package:prism_ui/keyboard_departure.dart';
+import 'package:prism_ui/liquid_glass.dart';
 import 'package:prism_ui/scroll_behavior.dart';
 import 'package:prism_ui/surface.dart';
 
@@ -66,6 +67,7 @@ class SnapSheetRoute<T> extends PopupRoute<T>
     this.fitsContent = false,
     this.initialDetent = 0,
     this.fitsShortContent = false,
+    this.glass = false,
   }) : assert(initialDetent >= 0 && initialDetent < detents.length);
 
   final SnapSheetBuilder builder;
@@ -80,6 +82,9 @@ class SnapSheetRoute<T> extends PopupRoute<T>
   /// Content shorter than the shortest detent sets every stop to its own
   /// height instead of leaving blank below it.
   final bool fitsShortContent;
+
+  /// Stands the sheet on glass where the app draws it.
+  final bool glass;
 
   @override
   final String barrierLabel;
@@ -172,6 +177,19 @@ class SnapSheetRoute<T> extends PopupRoute<T>
         onDismiss: onDismiss,
       );
     }
+    if (glass) {
+      return LiquidGlassVeil(
+        color: animation!.drive(
+          ColorTween(begin: color.withValues(alpha: 0), end: color),
+        ),
+        child: ModalBarrier(
+          dismissible: barrierDismissible,
+          semanticsLabel: barrierLabel,
+          barrierSemanticsDismissible: semanticsDismissible,
+          onDismiss: onDismiss,
+        ),
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -214,9 +232,22 @@ class SnapSheetRoute<T> extends PopupRoute<T>
     Animation<double> animation,
     Animation<double> secondaryAnimation,
   ) {
-    return ElevatedSurfaceTheme(child: _SnapSheet(route: this));
+    final colorScheme = context.colorScheme;
+    return ElevatedSurfaceTheme(
+      child: _SnapSheet(
+        route: this,
+        glass: glass && LiquidGlassScope.of(context)
+            ? (
+                style: LiquidGlassStyle.alert(colorScheme),
+                rim: LiquidGlassRim.alert(colorScheme),
+              )
+            : null,
+      ),
+    );
   }
 }
+
+typedef _SheetGlass = ({LiquidGlassStyle style, LiquidGlassRim rim});
 
 class _BarrierScrimPainter extends CustomPainter {
   _BarrierScrimPainter({required this.color, required this.animation})
@@ -1074,9 +1105,10 @@ class _SheetModel extends ChangeNotifier {
 }
 
 class _SnapSheet extends StatefulWidget {
-  const _SnapSheet({required this.route});
+  const _SnapSheet({required this.route, required this.glass});
 
   final SnapSheetRoute<dynamic> route;
+  final _SheetGlass? glass;
 
   @override
   State<_SnapSheet> createState() => _SnapSheetState();
@@ -1142,7 +1174,10 @@ class _SnapSheetState extends State<_SnapSheet>
   @override
   Widget build(BuildContext context) {
     final route = widget.route;
-    final sheetColor = SurfaceLevel.page.colorOf(context.colorScheme);
+    final glass = widget.glass;
+    final sheetColor = glass == null
+        ? SurfaceLevel.page.colorOf(context.colorScheme)
+        : Colors.transparent;
     final theme = Theme.of(context);
     Widget content = KeyboardDepartureScope(
       departure: _departure,
@@ -1174,6 +1209,7 @@ class _SnapSheetState extends State<_SnapSheet>
               child: _WithoutKeyboard(
                 child: SheetProvider(
                   type: SheetType.bottomSheet,
+                  glass: glass != null,
                   child: SheetCornersScope(
                     corners: _model.corners,
                     child: SheetOverhangScope(
@@ -1199,6 +1235,7 @@ class _SnapSheetState extends State<_SnapSheet>
       bottom: false,
       child: _KeyboardViewport(
         model: _model,
+        glass: glass,
         child: RepaintBoundary(child: sheet),
       ),
     );
@@ -1222,9 +1259,14 @@ class _WithoutKeyboard extends StatelessWidget {
 }
 
 class _KeyboardViewport extends StatelessWidget {
-  const _KeyboardViewport({required this.model, required this.child});
+  const _KeyboardViewport({
+    required this.model,
+    required this.glass,
+    required this.child,
+  });
 
   final _SheetModel model;
+  final _SheetGlass? glass;
   final Widget child;
 
   @override
@@ -1237,6 +1279,7 @@ class _KeyboardViewport extends StatelessWidget {
       presentation: route.animation!,
       cover: route.secondaryAnimation!,
       coverReach: route._coverReach,
+      glass: glass,
       child: child,
     );
   }
@@ -1252,6 +1295,7 @@ class _SheetViewport extends SingleChildRenderObjectWidget {
     required this.presentation,
     required this.cover,
     required this.coverReach,
+    required this.glass,
     required super.child,
   });
 
@@ -1261,6 +1305,7 @@ class _SheetViewport extends SingleChildRenderObjectWidget {
   final Animation<double> presentation;
   final Animation<double> cover;
   final ValueListenable<double> coverReach;
+  final _SheetGlass? glass;
 
   @override
   RenderObject createRenderObject(BuildContext context) {
@@ -1271,6 +1316,7 @@ class _SheetViewport extends SingleChildRenderObjectWidget {
       presentation: presentation,
       cover: cover,
       coverReach: coverReach,
+      glass: glass,
     );
   }
 
@@ -1285,7 +1331,8 @@ class _SheetViewport extends SingleChildRenderObjectWidget {
       ..display = display
       ..presentation = presentation
       ..cover = cover
-      ..coverReach = coverReach;
+      ..coverReach = coverReach
+      ..glass = glass;
   }
 }
 
@@ -1298,12 +1345,14 @@ class _RenderSheetViewport extends RenderBox
     required Animation<double> presentation,
     required Animation<double> cover,
     required ValueListenable<double> coverReach,
+    required _SheetGlass? glass,
   }) : _model = model,
        _keyboard = keyboard,
        _display = display,
        _presentation = presentation,
        _cover = cover,
-       _coverReach = coverReach;
+       _coverReach = coverReach,
+       _glass = glass;
 
   _SheetModel _model;
   double _keyboard;
@@ -1313,6 +1362,7 @@ class _RenderSheetViewport extends RenderBox
 
   final _layer = LayerHandle<TransformLayer>();
   final _clipLayer = LayerHandle<ClipRSuperellipseLayer>();
+  late final _pane = LiquidGlassPane(markNeedsPaint);
   double _shown = 0;
 
   /// iOS floats a rising sheet in from the full width but leaves it floating.
@@ -1383,6 +1433,19 @@ class _RenderSheetViewport extends RenderBox
     markNeedsPaint();
   }
 
+  _SheetGlass? _glass;
+  set glass(_SheetGlass? value) {
+    if (value == _glass) {
+      return;
+    }
+    _glass = value;
+    markNeedsCompositingBitsUpdate();
+    markNeedsPaint();
+  }
+
+  @override
+  bool get alwaysNeedsCompositing => _glass != null;
+
   @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
@@ -1405,6 +1468,7 @@ class _RenderSheetViewport extends RenderBox
   void dispose() {
     _layer.layer = null;
     _clipLayer.layer = null;
+    _pane.dispose();
     super.dispose();
   }
 
@@ -1495,23 +1559,57 @@ class _RenderSheetViewport extends RenderBox
     if (child == null) {
       _layer.layer = null;
       _clipLayer.layer = null;
+      _pane.clear();
       return;
     }
     final (:transform, :foot, :float) = _placement;
+    final card = Offset.zero & Size(size.width, foot);
+    final corners = floatingSheetRadius(_display, float);
+    _paintGlass(
+      context,
+      offset,
+      MatrixUtils.transformRect(transform, card).shift(offset),
+      corners * transform.storage[0],
+      float,
+    );
     _layer.layer = context.pushTransform(needsCompositing, offset, transform, (
       context,
       offset,
     ) {
-      final card = Offset.zero & Size(size.width, foot);
       _clipLayer.layer = context.pushClipRSuperellipse(
         needsCompositing,
         offset,
         card,
-        floatingSheetRadius(_display, float).toRSuperellipse(card),
+        corners.toRSuperellipse(card),
         (context, offset) => context.paintChild(child, offset),
         oldLayer: _clipLayer.layer,
       );
     }, oldLayer: _layer.layer);
+  }
+
+  /// Outside the sheet's transform, where one capture of all the sheet may
+  /// cover serves it as it rises and is dragged.
+  void _paintGlass(
+    PaintingContext context,
+    Offset offset,
+    Rect card,
+    BorderRadius corners,
+    double float,
+  ) {
+    final glass = _glass;
+    if (glass == null || card.isEmpty) {
+      _pane.clear();
+      return;
+    }
+    _pane.paint(
+      context,
+      card,
+      shape: LiquidGlassCorners(corners, rim: glass.rim),
+      style: glass.style,
+      hold: offset & size,
+      steadyFrost: true,
+    );
+    glass.rim.scale(float).paintLine(context.canvas, card, corners);
   }
 
   @override

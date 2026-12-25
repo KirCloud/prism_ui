@@ -932,7 +932,11 @@ class _RenderPopupMorph extends RenderProxyBox {
       fill = _sourceColor.withValues(alpha: _sourceColor.a * (1 - settled));
     }
     context.canvas.drawPath(path, Paint()..color = fill);
-    rim?.paintLine(context.canvas, platter.shift(offset), radius);
+    rim?.paintLine(
+      context.canvas,
+      platter.shift(offset),
+      AppRadius.all(radius),
+    );
     if (image != null && droplet != null) {
       final under = math.min(1.0, settled / _glyphUnderAt);
       _paintSource(
@@ -3175,7 +3179,11 @@ class _RenderPopupMenuCard extends RenderProxyBox {
         style: glass,
         hold: (Offset.zero & size).shift(offset),
       );
-      _rim?.paintLine(context.canvas, rect.shift(offset), radius);
+      _rim?.paintLine(
+        context.canvas,
+        rect.shift(offset),
+        AppRadius.all(radius),
+      );
     }
     _clip.layer = context.pushClipPath(
       needsCompositing,

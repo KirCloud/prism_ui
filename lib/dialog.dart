@@ -248,6 +248,24 @@ Rect _surfaceRectIn(RenderBox box) {
   );
 }
 
+/// An alert's glass, under the first [Surface] in [child].
+class AlertGlass extends StatelessWidget {
+  const AlertGlass({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return _AlertGlass(
+      style: LiquidGlassStyle.alert(colorScheme),
+      rim: LiquidGlassRim.alert(colorScheme),
+      shadows: menuShadows(colorScheme),
+      child: child,
+    );
+  }
+}
+
 /// The pane goes where the alert's [Surface] lays out its [PhysicalShape].
 class _AlertGlass extends SingleChildRenderObjectWidget {
   const _AlertGlass({
@@ -338,7 +356,7 @@ class _RenderAlertGlass extends RenderProxyBox {
         hold: rect.inflate(_pressGrowth + _pressPull),
         steadyFrost: true,
       );
-      _rim.paintLine(context.canvas, rect, AppCorner.alert);
+      _rim.paintLine(context.canvas, rect, AppRadius.all(AppCorner.alert));
     }
     super.paint(context, offset);
   }
@@ -511,14 +529,7 @@ class AlertDialog extends StatelessWidget {
       maxGrowth: _pressGrowth,
       maxPull: _pressPull,
       panelOf: _surfaceRectIn,
-      child: glass
-          ? _AlertGlass(
-              style: LiquidGlassStyle.alert(colorScheme),
-              rim: LiquidGlassRim.alert(colorScheme),
-              shadows: menuShadows(colorScheme),
-              child: dialog,
-            )
-          : dialog,
+      child: glass ? AlertGlass(child: dialog) : dialog,
     );
   }
 
